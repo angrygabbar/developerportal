@@ -328,13 +328,22 @@
 
 
         // --- Dashboard Components ---
-        const Dashboard = ({ user }) => (
-            <div className="animate-fade-in">
-                {user.role === 'admin' && <AdminDashboard user={user} />}
-                {user.role === 'developer' && <DeveloperDashboard user={user} />}
-                {user.role === 'candidate' && <CandidateDashboard user={user} />}
-            </div>
-        );
+        const Dashboard = ({ user }) => {
+            if (user.role === 'admin') {
+                return <AdminDashboard user={user} />;
+            }
+            if (user.role === 'developer') {
+                if (user.approved.toString() === 'true') {
+                    return <DeveloperDashboard user={user} />;
+                } else {
+                    return <PendingApprovalDashboard user={user} />;
+                }
+            }
+            if (user.role === 'candidate') {
+                return <CandidateDashboard user={user} />;
+            }
+            return null; // Should not happen
+        };
 
         const AdminDashboard = ({ user }) => {
             const [pendingCandidates, setPendingCandidates] = React.useState([]);
@@ -555,6 +564,22 @@
                 </div>
             );
         };
+        
+        const PendingApprovalDashboard = ({ user }) => (
+            <div className="max-w-2xl mx-auto mt-10 bg-white dark:bg-gray-800 p-8 rounded-lg shadow-md text-center">
+                <Icon path="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" className="w-16 h-16 mx-auto text-yellow-500" />
+                <h2 className="text-2xl font-bold my-4 text-gray-900 dark:text-white">Account Pending Approval</h2>
+                <p className="text-lg text-yellow-500">
+                    Your developer account is pending review by an administrator. You will be able to post activities once your account is approved.
+                </p>
+                 {user.admin_message && (
+                    <div className="mt-6 text-left bg-blue-50 dark:bg-blue-900/50 p-4 rounded-lg border border-blue-200 dark:border-blue-700">
+                        <h3 className="font-semibold text-blue-800 dark:text-blue-200">A Message from the Admin:</h3>
+                        <p className="text-blue-700 dark:text-blue-300 mt-1">{user.admin_message}</p>
+                    </div>
+                )}
+            </div>
+        );
 
         const DeveloperDashboard = ({ user }) => {
             const [myActivities, setMyActivities] = React.useState([]);
@@ -608,10 +633,6 @@
                 setSubmitting(false);
             };
             
-            if(user.approved.toString() !== 'true'){
-                return <CandidateDashboard user={user} /> // Show candidate view if not approved
-            }
-
             return (
                 <div>
                     {user.admin_message && (
