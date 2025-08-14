@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Developer Portal</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React Libraries -->
+    <script src="https://unpkg.com/react@17/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@17/umd/react-dom.development.js"></script>
+    
+    <!-- Babel to transpile JSX in the browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Supabase Client Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        /* General Animations */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+        .animate-slide-in { animation: slideIn 0.5s ease-out forwards; }
+        
+        /* List Item Removal Animation */
+        @keyframes fadeOutShrink {
+            from { opacity: 1; transform: scaleY(1); max-height: 150px; }
+            to { opacity: 0; transform: scaleY(0); max-height: 0; padding: 0; margin: 0; border-width: 0; }
+        }
+        .animate-fade-out { animation: fadeOutShrink 0.5s ease-in-out forwards; overflow: hidden; }
+
+        /* Button Pulse Animation */
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.7); }
+            50% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(99, 102, 241, 0); }
+        }
+        .animate-pulse-button { animation: pulse 2s infinite; }
+
+        /* Background Gradient Animation */
+        @keyframes gradient-animation {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .animated-gradient {
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradient-animation 15s ease infinite;
+        }
+
+        /* Skeleton Loading Animation */
+        @keyframes skeleton-loading {
+            0% { background-color: hsl(200, 20%, 80%); }
+            100% { background-color: hsl(200, 20%, 95%); }
+        }
+        .skeleton {
+            animation: skeleton-loading 1s linear infinite alternate;
+        }
+
+        body {
+            font-family: sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // --- Supabase Client Setup ---
+        const { createClient } = supabase;
+        const supabaseUrl = 'https://iogreytkiypwibfuuwrk.supabase.co';
+        const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlvZ3JleXRraXlwd2liZnV1d3JrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTQ4MzgxMDYsImV4cCI6MjA3MDQxNDEwNn0.VH-0k9twTjfhLMTTzroI4IMh6pkPGm3G0cL3rUHe5HU';
+        const supabaseClient = createClient(supabaseUrl, supabaseAnonKey);
+
+        // --- Helper Components ---
+        const Icon = ({ path, className = "w-6 h-6" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
+                <path strokeLinecap="round" strokeLinejoin="round" d={path} />
+            </svg>
+        );
+
+        const Spinner = () => (
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
+        );
+
+        // --- Navigation Component ---
+        const Navbar = ({ user, onLogout, setPage, currentPage }) => {
+            const NavLink = ({ pageName, children }) => {
+                const isActive = currentPage === pageName;
+                return (
+                    <button 
+                        onClick={() => setPage(pageName)}
+                        className={`px-3 py-2 rounded-md text-sm font-medium transition-colors duration-300 relative group ${
+                            isActive 
+                            ? 'text-indigo-600 dark:text-indigo-400' 
+                            : 'text-gray-700 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400'
+                        }`}
+                    >
+                        {children}
+                        <span className={`absolute bottom-0 left-0 w-full h-0.5 bg-indigo-600 dark:bg-indigo-400 transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ${isActive ? 'scale-x-100' : ''}`}></span>
+                    </button>
+                );
+            };
+
+            return (
+                <header className="bg-white/80 dark:bg-gray-800/80 shadow-md sticky top-0 z-40 backdrop-blur-sm">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div className="flex items-center justify-between h-16">
+                            <div className="flex items-center cursor-pointer" onClick={() => setPage('home')}>
+                                <Icon path="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" className="w-8 h-8 text-indigo-500" />
+                                <h1 className="ml-3 text-2xl font-bold text-gray-900 dark:text-white">DevPortal</h1>
+                            </div>
+                            <nav className="hidden md:flex items-center space-x-4">
+                                <NavLink pageName="home">Home</NavLink>
+                                <NavLink pageName="contact">Contact Us</NavLink>
+                                {user && <NavLink pageName="dashboard">Dashboard</NavLink>}
+                            </nav>
+                            <div className="flex items-center">
+                                {user ? (
+                                    <button
+                                        onClick={onLogout}
+                                        className="flex items-center bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-transform duration-200 hover:scale-105"
+                                    >
+                                    <Icon path="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" className="w-5 h-5 mr-2" />
+                                        Logout
+                                    </button>
+                                ) : (
+                                    <button onClick={() => setPage('login')} className="bg-indigo-600 text-white px-5 py-2 rounded-md hover:bg-indigo-700 transition-all duration-300 hover:shadow-lg hover:shadow-indigo-500/50 transform hover:scale-105">
+                                        Login / Register
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </header>
+            );
+        };
+
+        // --- Page Components ---
+        const HomePage = ({ setPage }) => (
+            <div className="animate-fade-in space-y-16">
+                <div className="text-center py-16 px-4 sm:px-6 lg:px-8 bg-white dark:bg-gray-800/50 rounded-lg shadow-xl overflow-hidden relative">
+                    <div className="absolute inset-0 animated-gradient opacity-20 dark:opacity-30"></div>
+                    <div className="relative">
+                        <div className="w-24 h-24 mx-auto text-indigo-500">
+                            <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                              <style>{`.path{animation:dash 4s linear infinite;}@keyframes dash{to{stroke-dashoffset: -1000;}}`}</style>
+                              <path className="path" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="500" d="M20,50 C20,20 80,20 80,50 C80,80 20,80 20,50 Z" />
+                              <path className="path" style={{animationDelay: '-2s'}} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="500" d="M50,20 C80,20 80,80 50,80 C20,80 20,20 50,20 Z" />
+                            </svg>
+                        </div>
+                        <h2 className="mt-6 text-4xl font-extrabold text-gray-900 dark:text-white sm:text-5xl tracking-tight">Forge the Future, Together.</h2>
+                        <p className="mt-4 max-w-2xl mx-auto text-xl text-gray-500 dark:text-gray-300">
+                            The central hub for our development team. Manage daily updates, track progress, and onboard new talent seamlessly.
+                        </p>
+                        <div className="mt-8">
+                            <button
+                                onClick={() => setPage('login')}
+                                className="inline-flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 animate-pulse-button"
+                            >
+                                Get Started
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div className="bg-white dark:bg-gray-800/50 rounded-lg shadow-xl p-8 md:p-12 animate-fade-in" style={{animationDelay: '0.2s'}}>
+                    <h3 className="text-3xl font-bold text-center text-gray-900 dark:text-white">Our Vision</h3>
+                    <p className="mt-4 max-w-3xl mx-auto text-center text-lg text-gray-600 dark:text-gray-400">
+                        To cultivate a collaborative ecosystem where innovation thrives, developers are empowered, and technology creates meaningful impact. We believe in writing code that is not only functional but elegant, and building a team that is not just productive but also supportive and forward-thinking.
+                    </p>
+                </div>
+
+                <div className="animate-fade-in" style={{animationDelay: '0.4s'}}>
+                    <h3 className="text-3xl font-bold text-center text-gray-900 dark:text-white mb-12">Built for Developers, by Developers</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                        <FeatureCard 
+                            iconPath="M17.25 6.75c0 3.142-2.558 5.75-5.75 5.75S5.75 9.892 5.75 6.75 8.308 1 11.5 1s5.75 2.558 5.75 5.75z"
+                            title="Streamlined Workflow"
+                            description="Post daily updates in seconds. Keep the team in sync without the meeting fatigue. Focus on what you do best: coding."
+                        />
+                        <FeatureCard 
+                            iconPath="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"
+                            title="Transparent Progress"
+                            description="Get a real-time view of the entire team's activity. Understand dependencies and celebrate collective achievements."
+                        />
+                        <FeatureCard 
+                            iconPath="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m-7.5-2.962c.51.056 1.02.082 1.5.082a9.091 9.091 0 005.686-1.712A3 3 0 0013.17 4.97a3 3 0 00-4.682 2.72"
+                            title="Seamless Onboarding"
+                            description="A simple, clear path for new candidates to join the team. Admins can review and approve applications all in one place."
+                        />
+                    </div>
+                </div>
+            </div>
+        );
+
+        const FeatureCard = ({ iconPath, title, description }) => (
+            <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg transform transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-indigo-500/30 hover:bg-indigo-50 dark:hover:bg-gray-700/50">
+                <div className="flex items-center justify-center h-12 w-12 rounded-md bg-indigo-500 text-white">
+                    <Icon path={iconPath} className="w-6 h-6" />
+                </div>
+                <h4 className="mt-5 text-xl font-semibold text-gray-900 dark:text-white">{title}</h4>
+                <p className="mt-2 text-base text-gray-500 dark:text-gray-400">{description}</p>
+            </div>
+        );
+
+        const ContactPage = () => (
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8 md:p-12 animate-fade-in">
+                <h2 className="text-3xl font-extrabold text-center text-gray-900 dark:text-white">Contact Us</h2>
+                <p className="mt-4 text-lg text-center text-gray-500 dark:text-gray-300">Have questions? We'd love to hear from you.</p>
+                <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div className="bg-gray-50 dark:bg-gray-700/50 p-6 rounded-lg transform transition-transform duration-300 hover:scale-105 hover:shadow-lg">
+                        <h3 className="text-xl font-bold text-gray-900 dark:text-white">General Inquiries</h3>
+                        <p className="mt-2 text-gray-600 dark:text-gray-400">For all general questions and information.</p>
+                        <p className="mt-4 font-semibold text-indigo-600 dark:text-indigo-400">contact@devportal.com</p>
+                    </div>
+                    <div className="bg-gray-50 dark:bg-gray-700/50 p-6 rounded-lg transform transition-transform duration-300 hover:scale-105 hover:shadow-lg">
+                        <h3 className="text-xl font-bold text-gray-900 dark:text-white">Technical Support</h3>
+                        <p className="mt-2 text-gray-600 dark:text-gray-400">Experiencing issues with the portal?</p>
+                        <p className="mt-4 font-semibold text-indigo-600 dark:text-indigo-400">support@devportal.com</p>
+                    </div>
+                </div>
+            </div>
+        );
+
+        // --- Auth Page Components (Restructured) ---
+        const LoginPage = ({ onLogin, onRegister, error, loading }) => {
+            const [activeTab, setActiveTab] = React.useState('login'); // 'login' or 'register'
+
+            return (
+                <div className="max-w-md mx-auto bg-white dark:bg-gray-800 shadow-2xl rounded-lg overflow-hidden animate-fade-in">
+                    <div className="flex">
+                        <button 
+                            onClick={() => setActiveTab('login')}
+                            className={`w-1/2 py-4 text-center font-medium transition-colors duration-300 ${activeTab === 'login' ? 'bg-indigo-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300'}`}
+                        >
+                            Login
+                        </button>
+                        <button 
+                            onClick={() => setActiveTab('register')}
+                            className={`w-1/2 py-4 text-center font-medium transition-colors duration-300 ${activeTab === 'register' ? 'bg-indigo-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300'}`}
+                        >
+                            Register
+                        </button>
+                    </div>
+                    <div className="p-8">
+                        {error && <p className="text-red-500 text-sm mb-4 text-center">{error}</p>}
+                        {activeTab === 'login' ? <LoginForm onLogin={onLogin} loading={loading} /> : <RegisterForm onRegister={onRegister} loading={loading} />}
+                    </div>
+                </div>
+            );
+        };
+
+        const LoginForm = ({ onLogin, loading }) => {
+            const [identifier, setIdentifier] = React.useState(''); // Can be email or mobile
+            const [password, setPassword] = React.useState('');
+            const [showPassword, setShowPassword] = React.useState(false);
+            
+            const handleSubmit = (e) => { e.preventDefault(); onLogin(identifier, password); };
+
+            return (
+                <form onSubmit={handleSubmit} className="space-y-6 animate-fade-in">
+                    <input type="text" value={identifier} onChange={e => setIdentifier(e.target.value)} required className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white transition" placeholder="Email or Mobile Number" />
+                    <div className="relative">
+                        <input 
+                            type={showPassword ? "text" : "password"} 
+                            value={password} 
+                            onChange={e => setPassword(e.target.value)} 
+                            required 
+                            className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white transition" 
+                            placeholder="Password" 
+                        />
+                        <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-sm leading-5">
+                            <Icon path={showPassword ? "M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L6.228 6.228" : "M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.432 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z M15 12a3 3 0 11-6 0 3 3 0 016 0z"} className="h-5 w-5 text-gray-500" />
+                        </button>
+                    </div>
+                    <button type="submit" disabled={loading} className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:bg-indigo-400 transition-all duration-300 transform hover:scale-105">
+                        {loading ? <Spinner /> : 'Sign in'}
+                    </button>
+                </form>
+            );
+        };
+
+        const RegisterForm = ({ onRegister, loading }) => {
+            const [name, setName] = React.useState('');
+            const [email, setEmail] = React.useState('');
+            const [mobileNumber, setMobileNumber] = React.useState('');
+            const [password, setPassword] = React.useState('');
+            const [role, setRole] = React.useState('developer');
+            const [resume, setResume] = React.useState(null);
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                const resumeInfo = resume ? { name: resume.name, size: resume.size, type: resume.type } : null;
+                onRegister(name, email, mobileNumber, password, role, resumeInfo);
+            };
+
+            return (
+                <form onSubmit={handleSubmit} className="space-y-4 animate-fade-in">
+                     <div style={{animationDelay: '100ms'}} className="animate-fade-in">
+                        <label htmlFor="register-role" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Register as</label>
+                        <select id="register-role" value={role} onChange={e => setRole(e.target.value)} className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md dark:bg-gray-700 dark:border-gray-600 dark:text-white transition">
+                            <option value="developer">Developer</option>
+                            <option value="candidate">Candidate</option>
+                        </select>
+                    </div>
+                    <input style={{animationDelay: '200ms'}} className="animate-fade-in appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white transition" name="name" type="text" value={name} onChange={e => setName(e.target.value)} required placeholder="Full Name" />
+                    <input style={{animationDelay: '300ms'}} className="animate-fade-in appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white transition" name="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="Email address" />
+                    <input style={{animationDelay: '400ms'}} className="animate-fade-in appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white transition" name="mobile" type="tel" value={mobileNumber} onChange={e => setMobileNumber(e.target.value)} required placeholder="Mobile Number" />
+                    <input style={{animationDelay: '500ms'}} className="animate-fade-in appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white transition" name="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required placeholder="Password" />
+                    
+                    {role === 'candidate' && (
+                         <div style={{animationDelay: '600ms'}} className="animate-fade-in">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Resume (PDF)</label>
+                            <input onChange={e => setResume(e.target.files[0])} type="file" accept=".pdf" required className="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 dark:file:bg-gray-600 dark:file:text-gray-200"/>
+                        </div>
+                    )}
+                   
+                    <button style={{animationDelay: '700ms'}} className="animate-fade-in w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:bg-indigo-400 transition-all duration-300 transform hover:scale-105" type="submit" disabled={loading}>
+                        {loading ? <Spinner /> : 'Create Account'}
+                    </button>
+                </form>
+            );
+        };
+
+
+        // --- Dashboard Components ---
+        const Dashboard = ({ user }) => (
+            <div className="animate-fade-in">
+                {user.role === 'admin' && <AdminDashboard user={user} />}
+                {user.role === 'developer' && <DeveloperDashboard user={user} />}
+                {user.role === 'candidate' && <CandidateDashboard user={user} />}
+            </div>
+        );
+
+        const AdminDashboard = ({ user }) => {
+            const [pendingCandidates, setPendingCandidates] = React.useState([]);
+            const [pendingDevelopers, setPendingDevelopers] = React.useState([]);
+            const [approvedDevelopers, setApprovedDevelopers] = React.useState([]);
+            const [activities, setActivities] = React.useState([]);
+            const [loading, setLoading] = React.useState(true);
+            const [removingItemId, setRemovingItemId] = React.useState(null);
+            const [newActivity, setNewActivity] = React.useState('');
+            const [submitting, setSubmitting] = React.useState(false);
+            const [message, setMessage] = React.useState({});
+            const [devMessage, setDevMessage] = React.useState('');
+            const [selectedDeveloper, setSelectedDeveloper] = React.useState('');
+
+
+            const fetchAllData = async () => {
+                const { data: usersData, error: usersError } = await supabaseClient.from('users').select('*');
+                if (usersError) {
+                    console.error('Error fetching users:', usersError);
+                } else {
+                    setPendingCandidates(usersData.filter(u => u.role === 'candidate' && u.approved.toString() === 'false'));
+                    setPendingDevelopers(usersData.filter(u => u.role === 'developer' && u.approved.toString() === 'false'));
+                    setApprovedDevelopers(usersData.filter(u => u.role === 'developer' && u.approved.toString() === 'true'));
+                }
+
+                const { data: activitiesData, error: activitiesError } = await supabaseClient.from('activities').select('*').order('created_at', { ascending: false });
+                if (activitiesError) console.error('Error fetching activities', activitiesError);
+                else setActivities(activitiesData);
+                
+                setLoading(false);
+            };
+
+            React.useEffect(() => {
+                fetchAllData();
+                const channel = supabaseClient.channel('public:db_changes')
+                    .on('postgres_changes', { event: '*', schema: 'public' }, fetchAllData)
+                    .subscribe();
+                return () => supabaseClient.removeChannel(channel);
+            }, []);
+            
+            const handleApprovalAction = async (userId, action) => {
+                setRemovingItemId(userId);
+                
+                setTimeout(async () => {
+                    const updateData = action === 'approve' ? { approved: true } : { approved: 'rejected' };
+                    const { error } = await supabaseClient.from('users').update(updateData).eq('id', userId);
+
+                    if (error) {
+                        console.error(`Error ${action}ing user:`, error);
+                        setRemovingItemId(null);
+                    }
+                }, 500);
+            };
+
+            const handleDeleteActivity = async (activityId) => {
+                await supabaseClient.from('activities').delete().eq('id', activityId);
+            };
+
+            const handleSubmitActivity = async (e) => {
+                e.preventDefault();
+                if (!newActivity.trim()) return;
+                setSubmitting(true);
+                const { error } = await supabaseClient
+                    .from('activities')
+                    .insert({ text: newActivity, user_id: user.id, user_name: user.name });
+                
+                if (error) console.error('Error submitting activity:', error);
+                else setNewActivity('');
+                setSubmitting(false);
+            };
+
+            const handleSendMessage = async (userId) => {
+                const msg = message[userId];
+                if (!msg || !msg.trim()) return;
+                
+                const { error } = await supabaseClient.from('users').update({ admin_message: msg }).eq('id', userId);
+                if (error) {
+                    alert('Failed to send message.');
+                    console.error('Error sending message:', error);
+                } else {
+                    alert('Message sent!');
+                    setMessage(prev => ({ ...prev, [userId]: '' }));
+                }
+            };
+
+            const handleSendDeveloperMessage = async (e) => {
+                e.preventDefault();
+                if (!selectedDeveloper || !devMessage.trim()) {
+                    alert('Please select a developer and write a message.');
+                    return;
+                }
+                
+                const { error } = await supabaseClient.from('users').update({ admin_message: devMessage }).eq('id', selectedDeveloper);
+                if (error) {
+                    alert('Failed to send message.');
+                    console.error('Error sending message:', error);
+                } else {
+                    alert('Message sent successfully!');
+                    setDevMessage('');
+                    setSelectedDeveloper('');
+                }
+            };
+
+            const ApprovalList = ({ title, users, onApprove, onReject }) => (
+                 <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md">
+                    <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">{title}</h2>
+                    {loading ? (
+                        <div className="space-y-4">
+                            {[...Array(3)].map((_, i) => <div key={i} className="w-full h-24 bg-gray-200 dark:bg-gray-700 rounded-lg skeleton"></div>)}
+                        </div>
+                    ) : (
+                        <div className="space-y-4">
+                            {users.length > 0 ? users.map((user, i) => (
+                                <div 
+                                    key={user.id} 
+                                    className={`p-4 border dark:border-gray-700 rounded-lg transition-all duration-500 ${removingItemId === user.id ? 'animate-fade-out' : 'animate-slide-in'}`}
+                                >
+                                    <div>
+                                        <p className="font-semibold text-lg dark:text-white">{user.name}</p>
+                                        <p className="text-sm text-gray-600 dark:text-gray-400">{user.email}</p>
+                                        <p className="text-sm text-gray-600 dark:text-gray-400">Mobile: {user.mobile_number || 'N/A'}</p>
+                                        {user.role === 'candidate' && <p className="text-sm text-gray-600 dark:text-gray-400">Resume: {user.resume?.name || 'Not provided'}</p>}
+                                    </div>
+                                    <div className="mt-4 flex flex-col sm:flex-row items-center gap-2">
+                                        <div className="flex items-center space-x-2">
+                                            <button onClick={() => onApprove(user.id)} className="bg-green-500 text-white px-3 py-1 rounded hover:bg-green-600 transition-transform hover:scale-105">Approve</button>
+                                            <button onClick={() => onReject(user.id)} className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 transition-transform hover:scale-105">Reject</button>
+                                        </div>
+                                        <div className="flex items-center w-full sm:w-auto mt-2 sm:mt-0">
+                                            <input 
+                                                type="text" 
+                                                placeholder="Send a message..."
+                                                value={message[user.id] || ''}
+                                                onChange={(e) => setMessage(prev => ({...prev, [user.id]: e.target.value}))}
+                                                className="w-full text-sm px-2 py-1 border border-gray-300 rounded-l-md dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                            />
+                                            <button onClick={() => handleSendMessage(user.id)} className="bg-indigo-500 text-white px-3 py-1 rounded-r-md hover:bg-indigo-600 text-sm">Send</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )) : <p className="dark:text-gray-300">No pending requests.</p>}
+                        </div>
+                    )}
+                </div>
+            );
+
+            return (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div>
+                         <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md mb-8 animate-fade-in">
+                            <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Post Your Update</h2>
+                            <form onSubmit={handleSubmitActivity}>
+                                <textarea
+                                    value={newActivity}
+                                    onChange={(e) => setNewActivity(e.target.value)}
+                                    placeholder="What did you work on today?"
+                                    className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                                    rows="4"
+                                ></textarea>
+                                <button type="submit" disabled={submitting} className="mt-2 bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 disabled:bg-indigo-400 transition-transform hover:scale-105">
+                                    {submitting ? 'Submitting...' : 'Post Update'}
+                                </button>
+                            </form>
+                        </div>
+                        <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md mb-8 animate-fade-in" style={{animationDelay: '100ms'}}>
+                            <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Send Message to Developer</h2>
+                            <form onSubmit={handleSendDeveloperMessage} className="space-y-4">
+                                <div>
+                                    <label htmlFor="dev-select" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Select Developer</label>
+                                    <select 
+                                        id="dev-select" 
+                                        value={selectedDeveloper} 
+                                        onChange={e => setSelectedDeveloper(e.target.value)}
+                                        className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md dark:bg-gray-700 dark:border-gray-600 dark:text-white transition"
+                                    >
+                                        <option value="">-- Select a developer --</option>
+                                        {approvedDevelopers.map(dev => <option key={dev.id} value={dev.id}>{dev.name}</option>)}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label htmlFor="dev-message" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Message</label>
+                                    <textarea
+                                        id="dev-message"
+                                        value={devMessage}
+                                        onChange={(e) => setDevMessage(e.target.value)}
+                                        placeholder="Write your message here..."
+                                        className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                                        rows="3"
+                                    ></textarea>
+                                </div>
+                                <button type="submit" className="w-full bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 transition-transform hover:scale-105">
+                                    Send Message
+                                </button>
+                            </form>
+                        </div>
+                        <div className="animate-fade-in" style={{animationDelay: '200ms'}}>
+                          <ApprovalList title="Pending Candidates" users={pendingCandidates} onApprove={(id) => handleApprovalAction(id, 'approve')} onReject={(id) => handleApprovalAction(id, 'reject')} />
+                        </div>
+                        <div className="mt-8 animate-fade-in" style={{animationDelay: '300ms'}}>
+                           <ApprovalList title="Pending Developers" users={pendingDevelopers} onApprove={(id) => handleApprovalAction(id, 'approve')} onReject={(id) => handleApprovalAction(id, 'reject')} />
+                        </div>
+                    </div>
+                    <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md animate-fade-in" style={{animationDelay: '400ms'}}>
+                        <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Team Activity Feed</h2>
+                        <div className="space-y-4 max-h-[80vh] overflow-y-auto pr-2">
+                            {activities.length > 0 ? activities.map((a, i) => (
+                                <div key={a.id} className="p-4 border dark:border-gray-700 rounded-lg animate-slide-in group relative" style={{animationDelay: `${i*100}ms`}}>
+                                    <p className="font-bold dark:text-white">{a.user_name}</p>
+                                    <p className="text-gray-700 dark:text-gray-300 my-2">{a.text}</p>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400">{new Date(a.created_at).toLocaleString()}</p>
+                                    <button onClick={() => handleDeleteActivity(a.id)} className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <Icon path="M6 18L18 6M6 6l12 12" className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            )) : <p className="dark:text-gray-300">No activities yet.</p>}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const DeveloperDashboard = ({ user }) => {
+            const [myActivities, setMyActivities] = React.useState([]);
+            const [teamActivities, setTeamActivities] = React.useState([]);
+            const [newActivity, setNewActivity] = React.useState('');
+            const [submitting, setSubmitting] = React.useState(false);
+
+            const handleDismissMessage = async () => {
+                const { error } = await supabaseClient.from('users').update({ admin_message: null }).eq('id', user.id);
+                if(error) console.error("Error dismissing message:", error);
+            };
+
+            React.useEffect(() => {
+                const fetchActivities = async () => {
+                    const { data, error } = await supabaseClient.from('activities').select('*').order('created_at', { ascending: false });
+                    if (error) {
+                        console.error('Error fetching activities:', error);
+                    } else {
+                        setMyActivities(data.filter(a => a.user_id === user.id));
+                        setTeamActivities(data.filter(a => a.user_id !== user.id));
+                    }
+                };
+                fetchActivities();
+
+                const channel = supabaseClient.channel('public:activities')
+                    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activities' }, (payload) => {
+                        const newAct = payload.new;
+                        if (newAct.user_id === user.id) {
+                            setMyActivities(prev => [newAct, ...prev]);
+                        } else {
+                            setTeamActivities(prev => [newAct, ...prev]);
+                        }
+                    })
+                    .subscribe();
+
+                return () => {
+                    supabaseClient.removeChannel(channel);
+                };
+            }, [user.id]);
+
+            const handleSubmitActivity = async (e) => {
+                e.preventDefault();
+                if (!newActivity.trim()) return;
+                setSubmitting(true);
+                const { error } = await supabaseClient
+                    .from('activities')
+                    .insert({ text: newActivity, user_id: user.id, user_name: user.name });
+                
+                if (error) console.error('Error submitting activity:', error);
+                else setNewActivity('');
+                setSubmitting(false);
+            };
+            
+            if(user.approved.toString() !== 'true'){
+                return <CandidateDashboard user={user} /> // Show candidate view if not approved
+            }
+
+            return (
+                <div>
+                    {user.admin_message && (
+                        <div className="bg-blue-50 dark:bg-blue-900/50 p-4 rounded-lg border border-blue-200 dark:border-blue-700 mb-8 flex justify-between items-center animate-fade-in">
+                            <div>
+                                <h3 className="font-semibold text-blue-800 dark:text-blue-200">A Message from the Admin:</h3>
+                                <p className="text-blue-700 dark:text-blue-300 mt-1">{user.admin_message}</p>
+                            </div>
+                            <button onClick={handleDismissMessage} className="p-1 rounded-full hover:bg-blue-200 dark:hover:bg-blue-800">
+                                <Icon path="M6 18L18 6M6 6l12 12" className="w-5 h-5 text-blue-700 dark:text-blue-300" />
+                            </button>
+                        </div>
+                    )}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <div className="lg:col-span-2 bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md">
+                            <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Post Your Daily Update</h2>
+                            <form onSubmit={handleSubmitActivity}>
+                                <textarea
+                                    value={newActivity}
+                                    onChange={(e) => setNewActivity(e.target.value)}
+                                    placeholder="What did you work on today?"
+                                    className="w-full p-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                                    rows="4"
+                                ></textarea>
+                                <button type="submit" disabled={submitting} className="mt-2 bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 disabled:bg-indigo-400 transition-transform hover:scale-105">
+                                    {submitting ? 'Submitting...' : 'Post Update'}
+                                </button>
+                            </form>
+
+                            <h3 className="text-xl font-bold mt-8 mb-4 text-gray-900 dark:text-white">Team's Recent Activities</h3>
+                            <div className="space-y-4 max-h-[40vh] overflow-y-auto pr-2">
+                                {teamActivities.length > 0 ? teamActivities.map((a, i) => (
+                                    <div key={a.id} className="p-4 border dark:border-gray-700 rounded-lg animate-slide-in" style={{animationDelay: `${i*100}ms`}}>
+                                        <p className="font-bold dark:text-white">{a.user_name}</p>
+                                        <p className="text-gray-700 dark:text-gray-300 my-2">{a.text}</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">{new Date(a.created_at).toLocaleString()}</p>
+                                    </div>
+                                )) : <p className="dark:text-gray-300">No team activities yet.</p>}
+                            </div>
+                        </div>
+
+                        <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md">
+                            <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">My Past Updates</h2>
+                            <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+                                {myActivities.length > 0 ? myActivities.map((a, i) => (
+                                    <div key={a.id} className="p-4 bg-indigo-50 dark:bg-gray-700/50 rounded-lg animate-slide-in" style={{animationDelay: `${i*100}ms`}}>
+                                        <p className="text-gray-700 dark:text-gray-300">{a.text}</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">{new Date(a.created_at).toLocaleString()}</p>
+                                    </div>
+                                )) : <p className="dark:text-gray-300">You haven't posted any updates.</p>}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const CandidateDashboard = ({ user }) => {
+            let statusMessage, statusColor, iconPath;
+
+            if (user.approved.toString() === 'true') {
+                statusMessage = "Congratulations! Your application has been approved. You are now a developer.";
+                statusColor = "text-green-500";
+                iconPath = "M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z";
+            } else if (user.approved === 'rejected') {
+                statusMessage = "Thank you for your application. After careful review, we have decided not to move forward at this time.";
+                statusColor = "text-red-500";
+                iconPath = "M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z";
+            } else {
+                statusMessage = "Your application is pending review by an administrator. We will notify you of any updates.";
+                statusColor = "text-yellow-500";
+                iconPath = "M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z";
+            }
+
+            return (
+                <div className="max-w-2xl mx-auto mt-10 bg-white dark:bg-gray-800 p-8 rounded-lg shadow-md text-center">
+                    <Icon path={iconPath} className={`w-16 h-16 mx-auto ${statusColor}`} />
+                    <h2 className="text-2xl font-bold my-4 text-gray-900 dark:text-white">Application Status</h2>
+                    <p className={`text-lg ${statusColor}`}>
+                        {statusMessage}
+                    </p>
+                    
+                    {user.admin_message && (
+                        <div className="mt-6 text-left bg-blue-50 dark:bg-blue-900/50 p-4 rounded-lg border border-blue-200 dark:border-blue-700">
+                            <h3 className="font-semibold text-blue-800 dark:text-blue-200">A Message from the Admin:</h3>
+                            <p className="text-blue-700 dark:text-blue-300 mt-1">{user.admin_message}</p>
+                        </div>
+                    )}
+
+                    <div className="mt-6 text-left bg-gray-50 dark:bg-gray-700 p-4 rounded-lg">
+                        <h3 className="font-semibold dark:text-white">Your Submitted Information:</h3>
+                        <p className="dark:text-gray-300"><strong>Name:</strong> {user.name}</p>
+                        <p className="dark:text-gray-300"><strong>Email:</strong> {user.email}</p>
+                        <p className="dark:text-gray-300"><strong>Mobile:</strong> {user.mobile_number}</p>
+                        <p className="dark:text-gray-300"><strong>Resume:</strong> {user.resume?.name || 'Not provided'}</p>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- Main Application Component ---
+        function App() {
+            const [user, setUser] = React.useState(null);
+            const [loading, setLoading] = React.useState(true);
+            const [authError, setAuthError] = React.useState('');
+            const [page, setPage] = React.useState('home');
+
+            React.useEffect(() => {
+                const fetchUserProfile = async (sessionUser) => {
+                    const { data: profiles, error } = await supabaseClient
+                        .from('users')
+                        .select('*')
+                        .eq('id', sessionUser.id);
+
+                    if (error) {
+                        console.error('Error fetching profile:', error);
+                        setAuthError("An error occurred while fetching your profile. Please try again.");
+                        supabaseClient.auth.signOut();
+                        setUser(null);
+                    } else if (!profiles || profiles.length === 0) {
+                        setAuthError("Login successful, but no matching user profile was found in the database. Please contact an administrator to have your profile created.");
+                        supabaseClient.auth.signOut();
+                        setUser(null);
+                    } else {
+                        const profile = profiles[0];
+                        setAuthError('');
+                        setUser({ ...sessionUser, ...profile });
+                        setPage('dashboard');
+                    }
+                };
+
+                const authSubscription = supabaseClient.auth.onAuthStateChange((_event, session) => {
+                    if (session?.user) {
+                        fetchUserProfile(session.user);
+                    } else {
+                        setUser(null);
+                    }
+                    setLoading(false);
+                }).data.subscription;
+
+                const getInitialSession = async () => {
+                    const { data: { session } } = await supabaseClient.auth.getSession();
+                    if (session?.user) {
+                        await fetchUserProfile(session.user);
+                    }
+                    setLoading(false);
+                };
+                
+                getInitialSession();
+
+                return () => {
+                    authSubscription.unsubscribe();
+                };
+            }, []);
+
+            React.useEffect(() => {
+                if (!user) return;
+
+                const userProfileSubscription = supabaseClient
+                    .channel(`public:users:id=eq.${user.id}`)
+                    .on('postgres_changes', {
+                        event: 'UPDATE',
+                        schema: 'public',
+                        table: 'users',
+                        filter: `id=eq.${user.id}`
+                    }, payload => {
+                        setUser(currentUser => ({ ...currentUser, ...payload.new }));
+                    })
+                    .subscribe();
+
+                return () => {
+                    supabaseClient.removeChannel(userProfileSubscription);
+                };
+            }, [user]);
+
+            const handleLogin = async (identifier, password) => {
+                setLoading(true);
+                setAuthError('');
+
+                let email = identifier;
+                if (!identifier.includes('@')) {
+                    const { data, error } = await supabaseClient
+                        .from('users')
+                        .select('email')
+                        .eq('mobile_number', identifier);
+
+                    if (error || !data || data.length === 0) {
+                        setAuthError('Mobile number not found.');
+                        setLoading(false);
+                        return;
+                    }
+                    email = data[0].email;
+                }
+
+                const { error: signInError } = await supabaseClient.auth.signInWithPassword({ email, password });
+                
+                if (signInError) {
+                    setAuthError(signInError.message);
+                }
+                setLoading(false);
+            };
+
+            const handleRegister = async (name, email, mobileNumber, password, role, resumeInfo) => {
+                setLoading(true);
+                setAuthError('');
+                const { data, error } = await supabaseClient.auth.signUp({ email, password });
+
+                if (error) {
+                    setAuthError(error.message);
+                    setLoading(false);
+                    return;
+                }
+
+                if (data.user) {
+                    const { error: profileError } = await supabaseClient
+                        .from('users')
+                        .insert({ id: data.user.id, name, email, mobile_number: mobileNumber, role, approved: false, resume: resumeInfo });
+                    
+                    if (profileError) {
+                        setAuthError(profileError.message);
+                    } else {
+                        alert('Registration successful! Please wait for an administrator to approve your account.');
+                        setPage('login');
+                    }
+                }
+                setLoading(false);
+            };
+
+            const handleLogout = async () => {
+                await supabaseClient.auth.signOut();
+                setPage('home');
+            };
+
+            const renderPage = () => {
+                switch (page) {
+                    case 'home': return <HomePage setPage={setPage} />;
+                    case 'contact': return <ContactPage />;
+                    case 'login': return <LoginPage onLogin={handleLogin} onRegister={handleRegister} error={authError} loading={loading} />;
+                    case 'dashboard':
+                        if (user) return <Dashboard user={user} />;
+                        setPage('login'); 
+                        return null;
+                    default: return <HomePage setPage={setPage} />;
+                }
+            };
+
+            if (loading && !user) {
+                return (
+                    <div className="bg-gray-900 text-white min-h-screen flex flex-col justify-center items-center">
+                        <Spinner />
+                        <p className="mt-4 text-lg">Loading Portal...</p>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen">
+                    <Navbar user={user} onLogout={handleLogout} setPage={setPage} currentPage={page} />
+                    <main className="p-4 sm:p-6 lg:p-8">
+                        {renderPage()}
+                    </main>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
